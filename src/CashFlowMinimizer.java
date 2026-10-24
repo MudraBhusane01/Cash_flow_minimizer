@@ -1,9 +1,12 @@
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * Calculates how much each participant owes or is owed in a debt {@link Graph}.
+ * Analyses a debt {@link Graph}: calculates net balances and proposes a
+ * settlement that uses a greedy algorithm.
  *
  * <p>Definitions used by this class:</p>
  * <ul>
@@ -15,6 +18,15 @@ import java.util.Map;
  * <p>A negative net balance means the participant is a debtor (must pay).
  * A positive net balance means the participant is a creditor (will receive).
  * A zero net balance means the participant is already settled.</p>
+ *
+ * <p>Greedy settlement: repeatedly match the participant who owes the most with
+ * the participant who is owed the most, and transfer the smaller of the two amounts.
+ * Each step settles at least one participant completely. The result is always a
+ * valid settlement, but it is not guaranteed to use the smallest possible number
+ * of payments for every input.</p>
+ *
+ * <p>Tie-breaking rule: if several participants have the same balance, the one
+ * who was added to the graph first is chosen. This makes the output deterministic.</p>
  *
  * <p>This class only reads the graph. It never modifies it.
  * Balances are recalculated on every call, so they always match the current graph.
@@ -148,9 +160,128 @@ public class CashFlowMinimizer {
         System.out.println("Sum of all balances: Rs. " + sum);
     }
 
+    /**
+     * Proposes a settlement using the greedy algorithm.
+     *
+     * <p>The graph is never changed. The algorithm works on a private copy of
+     * the net balances. Every returned payment has a positive amount. After
+     * all payments are applied, every participant's balance is zero.
+     * An empty graph, or a graph where all balances are zero, gives an empty list.</p>
+     *
+     * @return read-only list of payments, in the order they are proposed
+     * @throws IllegalStateException if a total would overflow a long, or if an
+     *         internal consistency check fails
+     */
+    public List<Settlement> minimizeCashFlow() {
+        // Working copy: the real graph is never touched.
+        Map<String, Long> working = new LinkedHashMap<>(calculateNetBalances());
+        List<Settlement> settlements = new ArrayList<>();
+
+        while (true) {
+            String debtor = findLargestDebtor(working);
+            if (debtor == null) {
+                break; // nobody owes anything any more
+            }
+            String creditor = findLargestCreditor(working);
+            if (creditor == null) {
+                // Balances always sum to zero, so this should never happen.
+                throw new IllegalStateException(
+                        "Internal error: a debtor exists but no creditor was found.");
+            }
+
+            long debtorOwes = -working.get(debtor);      // positive number
+            long creditorIsOwed = working.get(creditor); // positive number
+            long amount = Math.min(debtorOwes, creditorIsOwed);
+
+            settlements.add(new Settlement(debtor, creditor, amount));
+
+            // The debtor moves up towards zero, the creditor moves down towards zero.
+            working.put(debtor, working.get(debtor) + amount);
+            working.put(creditor, working.get(creditor) - amount);
+        }
+
+        ensureAllZero(working);
+        return Collections.unmodifiableList(settlements);
+    }
+
+    /**
+     * Prints the proposed settlement to the console.
+     *
+     * @throws IllegalStateException if the settlement cannot be calculated
+     */
+    public void displaySettlements() {
+        List<Settlement> settlements = minimizeCashFlow();
+
+        System.out.println("Settlement Plan (greedy)");
+        System.out.println("-".repeat(40));
+
+        if (settlements.isEmpty()) {
+            System.out.println("Nothing to settle. Every balance is already zero.");
+            return;
+        }
+
+        int number = 1;
+        for (Settlement settlement : settlements) {
+            System.out.println("  " + number + ". " + settlement);
+            number++;
+        }
+        System.out.println("-".repeat(40));
+        System.out.println("Payments needed: " + settlements.size()
+                + " (original debts: " + graph.getDebtCount() + ")");
+    }
+
     // ----------------------------------------------------------------
     // Private helper methods
     // ----------------------------------------------------------------
+
+    /**
+     * Finds the participant with the most negative balance.
+     * On a tie, the first participant in the map (added earliest) wins,
+     * because only a strictly smaller balance replaces the current best.
+     *
+     * @return the name, or null if nobody has a negative balance
+     */
+    private static String findLargestDebtor(Map<String, Long> balances) {
+        String best = null;
+        long bestBalance = 0L;
+        for (Map.Entry<String, Long> entry : balances.entrySet()) {
+            if (entry.getValue() < bestBalance) {
+                best = entry.getKey();
+                bestBalance = entry.getValue();
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Finds the participant with the most positive balance.
+     * On a tie, the first participant in the map (added earliest) wins,
+     * because only a strictly larger balance replaces the current best.
+     *
+     * @return the name, or null if nobody has a positive balance
+     */
+    private static String findLargestCreditor(Map<String, Long> balances) {
+        String best = null;
+        long bestBalance = 0L;
+        for (Map.Entry<String, Long> entry : balances.entrySet()) {
+            if (entry.getValue() > bestBalance) {
+                best = entry.getKey();
+                bestBalance = entry.getValue();
+            }
+        }
+        return best;
+    }
+
+    /** Safety check: after settlement every working balance must be zero. */
+    private static void ensureAllZero(Map<String, Long> balances) {
+        for (Map.Entry<String, Long> entry : balances.entrySet()) {
+            if (entry.getValue() != 0L) {
+                throw new IllegalStateException(
+                        "Internal error: balance of '" + entry.getKey()
+                                + "' is " + entry.getValue() + " after settlement.");
+            }
+        }
+    }
 
     /** Creates a map with every participant set to 0, in insertion order. */
     private Map<String, Long> createZeroMap() {
