@@ -1,7 +1,33 @@
+# Java compiled files
 *.class
+*.jar
+*.war
+*.ear
+
+# Compiler output folders
 out/
+bin/
 build/
 target/
-.idea/
+.gradle/
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# VS Code settings
 .vscode/
+
+# Other IDEs
+.idea/
+*.iml
+*.ipr
+*.iws
+.classpath
+.project
+.settings/
+
+# Operating system files
 .DS_Store
+Thumbs.db
+desktop.ini
