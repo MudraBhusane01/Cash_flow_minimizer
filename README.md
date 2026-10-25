@@ -414,8 +414,3 @@ The program exits with code 0 if all tests pass and 1 if any test fails (`echo $
 
 - Oracle. *Java SE Documentation* (`java.util` collections, `Scanner`, `Math.addExact`). https://docs.oracle.com/en/java/javase/
 - Git documentation. https://git-scm.com/doc
-- Course textbook and lecture notes on graphs and greedy algorithms: [ADD YOUR COURSE REFERENCES HERE]
-
-## AI Assistance Disclosure
-
-An AI assistant (Claude, by Anthropic) was used as a guide for this project. It helped plan the stages, explain graph and greedy-algorithm concepts, draft the Java code, tests and documentation, and suggest the Git commit structure. The AI could not run the code, so all code was copied, compiled, run and tested by the project author(s) on their own computer. The author(s) reviewed the work and are responsible for the final project.
