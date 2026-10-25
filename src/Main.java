@@ -8,10 +8,16 @@ import java.util.Scanner;
  * {@link Graph}, and all balance and settlement logic is done by
  * {@link CashFlowMinimizer}. No algorithm logic is repeated here.</p>
  *
- * <p>Amounts are whole currency units. Invalid menu choices, invalid numbers
- * and invalid names are reported with a message and never crash the program.</p>
+ * <p>Amounts are whole currency units, and a single debt entered through the
+ * menu may not exceed {@value #MAX_AMOUNT}. This keeps total balances far away
+ * from the limits of the {@code long} type. Invalid menu choices, invalid
+ * numbers and invalid names are reported with a message and never crash the
+ * program.</p>
  */
 public class Main {
+
+    /** Largest single debt (in whole rupees) that the menu accepts. */
+    private static final long MAX_AMOUNT = 1_000_000_000_000L;
 
     /** Thrown internally when the input stream ends (for example Ctrl+Z). */
     private static class EndOfInputException extends RuntimeException {
@@ -247,15 +253,39 @@ public class Main {
     /**
      * Converts text to a whole-number amount.
      *
-     * @throws IllegalArgumentException if the text is not a whole number
+     * <p>Zero and negative values are returned as they are, so that
+     * {@link Graph#addDebt} can reject them with its own message.
+     * Values above {@link #MAX_AMOUNT} are rejected here.</p>
+     *
+     * @throws IllegalArgumentException if the text is not a whole number,
+     *         or if the amount is too large
      */
     private static long parseAmount(String text) {
         String trimmed = text.trim();
+        long amount;
         try {
-            return Long.parseLong(trimmed);
+            amount = Long.parseLong(trimmed);
         } catch (NumberFormatException e) {
+            if (trimmed.matches("[+-]?[0-9]+")) {
+                // Digits only, so it IS a whole number, but too big for a long.
+                if (trimmed.startsWith("-")) {
+                    throw new IllegalArgumentException(
+                            "Debt amount must be greater than zero, but was: '" + trimmed + "'.");
+                }
+                throw new IllegalArgumentException(tooLargeMessage(trimmed));
+            }
             throw new IllegalArgumentException(
                     "Amount must be a whole number (digits only), but was: '" + trimmed + "'.");
         }
+        if (amount > MAX_AMOUNT) {
+            throw new IllegalArgumentException(tooLargeMessage(trimmed));
+        }
+        return amount;
+    }
+
+    /** Builds the message shown when an amount is above the allowed maximum. */
+    private static String tooLargeMessage(String text) {
+        return "Amount is too large. The maximum allowed amount is Rs. "
+                + MAX_AMOUNT + ", but was: '" + text + "'.";
     }
 }
